@@ -2,6 +2,7 @@
 	import { ArrowRight, Check, Dumbbell, Minus, Plus, X } from '@lucide/svelte';
 	import { tick } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
+	import ConfirmPanel from '$lib/components/ConfirmPanel.svelte';
 	import { wt } from '$lib/units.svelte';
 	import { mmss } from '$lib/ui';
 	import type { PageData } from './$types';
@@ -191,8 +192,9 @@
 			.join(' · ')
 	);
 
+	let confirmClear = $state(false);
 	async function clearChat() {
-		if (!confirm('Clear the conversation? Your program and profile stay.')) return;
+		confirmClear = false;
 		await fetch('/api/coach/chat', { method: 'DELETE' });
 		messages = [];
 	}
@@ -212,8 +214,8 @@
 		<div class="flex items-center justify-between gap-3">
 			<h1 class="text-3xl font-black tracking-tight">Coach</h1>
 			<div class="flex gap-2">
-				{#if messages.length}
-					<button onclick={clearChat} class="rounded-full px-3 py-1 text-xs text-zinc-500 hover:text-zinc-300"
+				{#if messages.length && !confirmClear}
+					<button onclick={() => (confirmClear = true)} class="rounded-full px-3 py-1 text-xs text-zinc-500 hover:text-zinc-300"
 						>Clear</button
 					>
 				{/if}
@@ -231,6 +233,17 @@
 				>
 			{/if}
 		</p>
+
+		{#if confirmClear}
+			<div class="mt-3">
+				<ConfirmPanel
+					message="Clear the conversation? Your program and profile stay."
+					yes="Clear"
+					onyes={clearChat}
+					onkeep={() => (confirmClear = false)}
+				/>
+			</div>
+		{/if}
 
 		{#if showProfile}
 			<form onsubmit={saveProfile} class="mt-3 grid gap-2 rounded-2xl border border-line bg-panel p-4 sm:grid-cols-2">

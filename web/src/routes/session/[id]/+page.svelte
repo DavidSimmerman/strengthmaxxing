@@ -9,6 +9,7 @@
 	import { ArrowDown } from '@lucide/svelte';
 	import RestTimer from '$lib/components/RestTimer.svelte';
 	import CoachChat from '$lib/components/CoachChat.svelte';
+	import ConfirmPanel from '$lib/components/ConfirmPanel.svelte';
 	import { dur, supersetLabel } from '$lib/ui';
 	import { vol, wt, units } from '$lib/units.svelte';
 	import type { PageData } from './$types';
@@ -89,6 +90,7 @@
 	});
 
 	let confirmFinish = $state(false);
+	let confirmDiscard = $state(false);
 
 	// Inside the iPhone app: add heart-rate calories from Apple Health to the finish, then
 	// save the workout to Apple Health. In a browser this does nothing extra.
@@ -251,12 +253,17 @@
 			<p class="mt-2 text-center text-xs text-zinc-600">Log at least one set to finish.</p>
 		{/if}
 		<form method="POST" action="?/discard" class="mt-3 text-center">
-			<button
-				onclick={(e) => {
-					if (!confirm('Discard this workout? Everything logged in it is deleted.')) e.preventDefault();
-				}}
-				class="text-xs text-zinc-500 hover:text-red-400">Discard workout</button
-			>
+			{#if !confirmDiscard}
+				<button type="button" onclick={() => (confirmDiscard = true)} class="text-xs text-zinc-500 hover:text-red-400"
+					>Discard workout</button
+				>
+			{:else}
+				<ConfirmPanel
+					message="Discard this workout? Everything logged in it is deleted."
+					yes="Delete"
+					onkeep={() => (confirmDiscard = false)}
+				/>
+			{/if}
 		</form>
 	{:else}
 		<form method="POST" action="?/finish" use:enhance={finishInApp} class="rounded-2xl border border-accent bg-panel p-4">

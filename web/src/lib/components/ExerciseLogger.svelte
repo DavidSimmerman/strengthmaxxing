@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { Pencil, Check, Trash2, ChevronDown, ChevronUp, ArrowUp, ArrowDown, Minus } from '@lucide/svelte';
 	import { enhance } from '$app/forms';
+	import ConfirmPanel from './ConfirmPanel.svelte';
 	import Stepper from './Stepper.svelte';
 	import { shortDate, sideWord } from '$lib/ui';
 	import { isApp, native } from '$lib/native';
@@ -202,6 +203,7 @@
 	const complete = $derived(exercise.targetSets > 0 && doneWorking >= exercise.targetSets);
 	let expanded = $state(false); // reopened after finishing
 	let addingExtra = $state(false); // "+ Add another set" after finishing
+	let confirmRemove = $state(false);
 	const showForm = $derived(!complete || addingExtra);
 	const doneSummary = $derived.by(() => {
 		const ws = new Set(working.map((r) => r.sets[0].weightKg));
@@ -321,21 +323,27 @@
 					{/each}
 				</div>
 			{/if}
-			<form method="POST" action="?/removeExercise" use:enhance>
-				<input type="hidden" name="exerciseId" value={exercise.exerciseId} />
-				<button
-					title="Remove from this workout"
-					aria-label="Remove {exercise.name} from this workout"
-					class="-mr-1 rounded-lg p-1.5 text-zinc-600 hover:bg-red-500/10 hover:text-red-400"
-					onclick={(e) => {
-						const n = rows.length;
-						const msg = `Remove ${exercise.name} from today's workout?${n ? ` Its ${n} logged set${n > 1 ? 's are' : ' is'} deleted.` : ''} Your saved workout doesn't change.`;
-						if (!confirm(msg)) e.preventDefault();
-					}}><Trash2 class="h-4 w-4" /></button
-				>
-			</form>
+			<button
+				type="button"
+				title="Remove from this workout"
+				aria-label="Remove {exercise.name} from this workout"
+				class="-mr-1 rounded-lg p-1.5 text-zinc-600 hover:bg-red-500/10 hover:text-red-400"
+				onclick={() => (confirmRemove = true)}><Trash2 class="h-4 w-4" /></button
+			>
 		</div>
 	</div>
+
+	{#if confirmRemove}
+		{@const n = rows.length}
+		<form method="POST" action="?/removeExercise" use:enhance class="mb-3">
+			<input type="hidden" name="exerciseId" value={exercise.exerciseId} />
+			<ConfirmPanel
+				message={`Remove ${exercise.name} from today's workout?${n ? ` Its ${n} logged set${n > 1 ? 's are' : ' is'} deleted.` : ''} Your saved workout doesn't change.`}
+				yes="Remove"
+				onkeep={() => (confirmRemove = false)}
+			/>
+		</form>
+	{/if}
 
 	<!-- completed sets -->
 	{#if rows.length}
