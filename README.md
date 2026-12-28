@@ -64,6 +64,7 @@ cd web
 PORT=4399 node scripts/fake-agent.mjs &          # stand-in coach, no Claude calls
 node scripts/smoke.mjs  <url> <API_TOKEN>         # original end-to-end flow
 node scripts/v2-check.mjs <url> <API_TOKEN> <DASHBOARD_PASSWORD>   # login, lbs, sync, edits, coach
+node scripts/confirm-check.mjs <url> <API_TOKEN>  # discard / remove / clear, as the iPhone app sees them (needs Playwright)
 ```
 
 On a Mac: `cd ios && swift test` runs the rep counter, calibrator, rest alarm, units and

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Medal, Dumbbell, Play, Sparkles, Beef, Trophy, Moon, Utensils, TrendingDown, X } from '@lucide/svelte';
 	import { enhance } from '$app/forms';
+	import ConfirmPanel from '$lib/components/ConfirmPanel.svelte';
 	import Ring from '$lib/components/Ring.svelte';
 	import { num, dur, readinessBand, shortDate } from '$lib/ui';
 	import { wt } from '$lib/units.svelte';
@@ -10,6 +11,8 @@
 
 	const band = $derived(readinessBand(data.readiness?.score ?? null));
 	let showReadiness = $state(false);
+	// Which workout is being asked about: after a discard an older open one can take its place.
+	let confirmDiscard = $state<number | null>(null);
 
 	const greeting = (() => {
 		const h = new Date().getHours();
@@ -47,14 +50,22 @@
 		</div>
 		<span class="text-2xl text-accent transition group-hover:translate-x-1">→</span>
 	</a>
-	<form method="POST" action="?/discard" use:enhance class="-mt-2 mb-4 flex justify-end">
+	<form method="POST" action="?/discard" use:enhance class="-mt-2 mb-4 text-right">
 		<input type="hidden" name="id" value={data.active.id} />
-		<button
-			onclick={(e) => {
-				if (!confirm(`Discard ${data.active!.name}? Its ${data.active!.setCount} logged sets are deleted.`)) e.preventDefault();
-			}}
-			class="text-xs text-zinc-500 hover:text-red-400">Discard this workout</button
-		>
+		{#if confirmDiscard !== data.active.id}
+			<button
+				type="button"
+				onclick={() => (confirmDiscard = data.active!.id)}
+				class="text-xs text-zinc-500 hover:text-red-400">Discard this workout</button
+			>
+		{:else}
+			{@const n = data.active.setCount}
+			<ConfirmPanel
+				message={`Discard ${data.active.name}?${n ? ` Its ${n} logged set${n > 1 ? 's are' : ' is'} deleted.` : ' Nothing is logged in it.'}`}
+				yes="Delete"
+				onkeep={() => (confirmDiscard = null)}
+			/>
+		{/if}
 	</form>
 {/if}
 

@@ -77,6 +77,30 @@ struct WebShellView: UIViewRepresentable {
             return nil
         }
 
+        // alert() and confirm(): without these WebKit shows nothing and answers "no".
+        func webView(_ webView: WKWebView, runJavaScriptAlertPanelWithMessage message: String,
+                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping () -> Void) {
+            let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler() })
+            if !present(alert, over: webView) { completionHandler() }
+        }
+
+        func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
+                     initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+            let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in completionHandler(false) })
+            alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
+            if !present(alert, over: webView) { completionHandler(false) }
+        }
+
+        /// False when nothing can show it. WebKit crashes the app if a dialog is never answered,
+        /// so the caller must answer then.
+        private func present(_ alert: UIAlertController, over webView: WKWebView) -> Bool {
+            guard let root = webView.window?.rootViewController, root.presentedViewController == nil else { return false }
+            root.present(alert, animated: true)
+            return true
+        }
+
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!,
                      withError error: Error) {
             showOffline(error)
