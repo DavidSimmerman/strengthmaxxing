@@ -9,6 +9,7 @@ import { callAgent, getProfile, saveProfile, type SessionSuggestions } from './c
 import { addInjury, fillAfterSkip, hasEquipment, isMuscle, isPerSide, prescribeFor, retotal, type SessionPlan, type SessionPlanExercise } from './today';
 import { isTimed, primaryMuscle, profileFor, type Muscle } from '$lib/coach/muscles';
 import { warmupsFor } from '$lib/coach/engine';
+import { dropLoneSupersets } from '$lib/coach/supersets';
 import { nextLb } from '$lib/equipment';
 
 const LB = 0.45359237;
@@ -311,15 +312,6 @@ export async function liveChat(sessionId: number, message: string) {
 	chat.push({ role: 'user', text: message.slice(0, 1000), at }, { role: 'coach', text: reply, at, applied });
 	repo.setSessionChat(sessionId, chat.slice(-40));
 	return { reply, applied };
-}
-
-/** A superset whose partner was removed is just a normal exercise again. */
-function dropLoneSupersets(xs: { supersetGroup: number | null; supersetWith?: boolean }[]) {
-	for (const x of xs)
-		if (x.supersetGroup != null && xs.filter((y) => y.supersetGroup === x.supersetGroup).length < 2) {
-			x.supersetGroup = null;
-			x.supersetWith = false;
-		}
 }
 
 type ChatMsg = { role: 'user' | 'coach'; text: string; at: string; applied?: string[] };
