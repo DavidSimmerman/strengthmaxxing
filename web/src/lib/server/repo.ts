@@ -214,6 +214,14 @@ export function updateWorkout(
 	});
 }
 
+/** Change only the target reps and weight of slots already in a template; the rest of each slot stays. */
+export function updateTargets(slots: { id: number; targetReps: number; targetWeightKg: number }[]) {
+	db.transaction((tx) => {
+		for (const { id, targetReps, targetWeightKg } of slots)
+			tx.update(workoutExercises).set({ targetReps, targetWeightKg }).where(eq(workoutExercises.id, id)).run();
+	});
+}
+
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 function insertWorkoutExercises(tx: Tx, workoutId: number, list: WorkoutExerciseInput[]) {
 	if (!list?.length) return;

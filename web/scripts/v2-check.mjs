@@ -147,6 +147,35 @@ ok(hist2.d.messages.find((m) => m.id === wm.id)?.applied?.length === 1, 'chat: a
 ok((await api('POST', '/api/coach/chat', { text: '  ' })).s === 400, 'chat: empty text → 400');
 ok((await api('DELETE', '/api/coach/chat')).s === 204 && (await api('GET', '/api/coach/chat')).d.messages.length === 0, 'chat: clear');
 
+// --- coach changes keep one-arm and superset settings
+{
+	const id = (n) => ex.find((e) => e.name === n).id;
+	const name = `Pairs ${Date.now()}`;
+	const w = (await api('POST', '/api/workouts', {
+		name,
+		exercises: [
+			{ exerciseId: id('Dumbbell Row'), targetWeightKg: 25, perSide: true },
+			{ exerciseId: id('Bicep Curl'), targetWeightKg: 12, supersetGroup: 1 },
+			{ exerciseId: id('Tricep Pushdown'), targetWeightKg: 20, supersetGroup: 1 }
+		]
+	})).d;
+	const slots = async () => (await api('GET', `/api/workouts/${w.id}`)).d.exercises;
+	const flags = (xs) => xs.map((x) => `${x.exercise.name}${x.perSide ? ' one-arm' : ''}${x.supersetGroup ? ' ss' + x.supersetGroup : ''}`).join(', ');
+	await api('POST', '/api/coach/progress/apply', { workoutId: w.id, adjustments: [{ name: 'Dumbbell Row', suggestedWeightKg: 27.5, suggestedReps: 9 }] });
+	let xs = await slots();
+	ok(xs[0].targetWeightKg === 27.5 && xs[0].targetReps === 9 && xs[1].targetWeightKg === 12, 'new weight and reps saved, other exercises untouched');
+	ok(flags(xs) === 'Dumbbell Row one-arm, Bicep Curl ss1, Tricep Pushdown ss1', `weight change keeps one-arm + superset (${flags(xs)})`);
+	const edit = async (text) => {
+		const m = await settle((await api('POST', '/api/coach/chat', { text })).d.messages[1].id);
+		await api('POST', '/api/coach/workout-edit', { messageId: m.id });
+		return slots();
+	};
+	xs = await edit(`in ${name}, swap Tricep Pushdown for Skull Crusher`);
+	ok(flags(xs) === 'Dumbbell Row one-arm, Bicep Curl ss1, Skull Crusher ss1', `workout edit keeps both, swap joins the superset (${flags(xs)})`);
+	xs = await edit(`in ${name}, drop Skull Crusher`);
+	ok(flags(xs) === 'Dumbbell Row one-arm, Bicep Curl', `superset left with one exercise is cleared (${flags(xs)})`);
+}
+
 // --- calories: measured (watch / heart rate) beat the estimate and survive later edits
 {
 	const s0 = (await api('POST', '/api/sessions', { name: 'kcal test' })).d;

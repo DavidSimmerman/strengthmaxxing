@@ -13,24 +13,19 @@ export const POST: RequestHandler = async ({ request }) => {
 	const byName = new Map<string, { suggestedWeightKg?: number; suggestedReps?: number }>(
 		b.adjustments.map((a: { name: string }) => [a.name, a])
 	);
-	let changed = 0;
-	const exercises = w.exercises.map((we) => {
+	const slots = w.exercises.flatMap((we) => {
 		const a = byName.get(we.exercise.name);
-		const weight = Number(a?.suggestedWeightKg);
-		const reps = Number(a?.suggestedReps);
-		if (a) changed++;
+		if (!a) return [];
+		const weight = Number(a.suggestedWeightKg);
+		const reps = Number(a.suggestedReps);
 		return {
-			exerciseId: we.exerciseId,
-			orderIndex: we.orderIndex,
-			supersetGroup: we.supersetGroup,
-			targetSets: we.targetSets,
-			targetReps: a && Number.isInteger(reps) && reps > 0 ? reps : we.targetReps,
-			targetWeightKg: a && Number.isFinite(weight) && weight >= 0 ? weight : we.targetWeightKg,
-			restSec: we.restSec
+			id: we.id,
+			targetReps: Number.isInteger(reps) && reps > 0 ? reps : we.targetReps,
+			targetWeightKg: Number.isFinite(weight) && weight >= 0 ? weight : we.targetWeightKg
 		};
 	});
-	repo.updateWorkout(w.id, { exercises });
+	repo.updateTargets(slots);
 	if (typeof b.messageId === 'string')
 		coach.patchChat(b.messageId, { applied: b.adjustments.map((a: { name: string }) => a.name) });
-	return json({ ok: true, changed });
+	return json({ ok: true, changed: slots.length });
 };

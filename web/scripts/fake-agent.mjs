@@ -11,6 +11,13 @@ createServer(async (req, res) => {
 	await new Promise((r) => setTimeout(r, Number(process.env.FAKE_DELAY_MS) || 0)); // simulate a slow model
 	const send = (o) => { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
 	if (req.url === '/plan') {
+		// "in W, swap X for Y" / "in W, drop X" → the saved workout W's full new list, like the real coach.
+		const ask = String(b.request ?? '').match(/^in (.+), (?:swap (.+) for (.+)|drop (.+))$/i);
+		const w = ask && b.workouts?.find((x) => x.name === ask[1]);
+		if (w) {
+			const exercises = w.exercises.filter((e) => e.name !== ask[4]).map((e) => (e.name === ask[2] ? { ...e, name: ask[3] } : e));
+			return send({ workoutEdit: { workoutId: w.id, exercises }, plan: null, reply: 'Changed it.' });
+		}
 		const lib = b.library ?? [];
 		const days = Array.from({ length: b.profile?.daysPerWeek ?? 2 }, (_, i) => ({
 			name: `Day ${i + 1}`, dayOfWeek: ['Mon', 'Thu', 'Sat'][i % 3],

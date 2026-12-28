@@ -11,6 +11,7 @@ import { e1rm } from '$lib/metrics';
 import * as repo from './repo';
 import { isoDay } from '$lib/ui';
 import { EQUIPMENT_ROUNDING } from '$lib/equipment';
+import { carrySupersets, dropLoneSupersets } from '$lib/coach/supersets';
 import { estimateSoreness, muscleArea } from './soreness';
 import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
@@ -451,18 +452,20 @@ export function resolveWorkoutEdit(raw: unknown): WorkoutEdit | null {
 
 /** Save an edit to its workout; keep the active program's copy of that day in step. */
 export function applyWorkoutEdit(edit: WorkoutEdit) {
+	const current = repo.getWorkout(edit.workoutId)?.exercises ?? [];
+	const after = carrySupersets(current, edit.after).filter((x) => x.exerciseId != null);
+	dropLoneSupersets(after);
 	repo.updateWorkout(edit.workoutId, {
-		exercises: edit.after
-			.filter((x) => x.exerciseId != null)
-			.map((x, i) => ({
-				exerciseId: x.exerciseId!,
-				orderIndex: i,
-				targetSets: x.sets,
-				targetReps: x.reps,
-				targetWeightKg: x.weightKg ?? 0,
-				restSec: x.restSec,
-				perSide: x.perSide ?? false
-			}))
+		exercises: after.map((x, i) => ({
+			exerciseId: x.exerciseId!,
+			orderIndex: i,
+			supersetGroup: x.supersetGroup,
+			targetSets: x.sets,
+			targetReps: x.reps,
+			targetWeightKg: x.weightKg ?? 0,
+			restSec: x.restSec,
+			perSide: x.perSide ?? false
+		}))
 	});
 	const p = getActiveProgram();
 	const idx = p?.workoutIds.indexOf(edit.workoutId) ?? -1;
