@@ -153,7 +153,8 @@
 		saving = false;
 	}
 	// The smaller forms: which one just failed to save.
-	let notSaved = $state<'rir' | 'edit' | 'remove' | null>(null);
+	let notSaved = $state<'rir' | 'remove' | null>(null);
+	let editError = $state('');
 
 	// ---- live raise (generated sessions): beat the range by 2+ reps → next set one step up ----
 	let raise = $state<{ from: number; to: number; note: string } | null>(null);
@@ -208,7 +209,7 @@
 	let editWeight = $state(0);
 	function startEdit(r: Row) {
 		editingKey = r.key;
-		notSaved = null;
+		editError = '';
 		editReps = sideOf(r, 'L')?.reps ?? 0;
 		editRepsR = sideOf(r, 'R')?.reps ?? 0;
 		editWeight = toDisplay(r.sets[0].weightKg);
@@ -388,8 +389,9 @@
 						class="rounded-lg border border-line bg-ink p-2"
 						use:enhance={() =>
 							async ({ result, update }) => {
-								if (result.type === 'error') return void (notSaved = 'edit');
-								notSaved = null;
+								if (result.type === 'error') return void (editError = NOT_SAVED);
+								if (result.type === 'failure') return void (editError = String(result.data?.error ?? 'Could not save'));
+								editError = '';
 								if (result.type === 'success') editingKey = null;
 								await update({ reset: false });
 							}}
@@ -407,6 +409,8 @@
 							<Stepper bind:value={editWeight} label={exercise.perSide ? `${units()} / ${side}` : 'Weight'} category={exercise.category} min={0} unit={exercise.perSide ? '' : units()} compact={exercise.perSide} />
 						</div>
 						<div class="mt-2 flex gap-2 text-sm">
+							<!-- first in the form, so Enter saves; shown last -->
+							<button class="order-last rounded-lg bg-accent2 px-4 py-2 font-bold text-ink">Save</button>
 							<button
 								formaction="?/deleteSet"
 								class="rounded-lg px-3 py-2 font-semibold text-red-400 hover:bg-red-500/10">Delete</button
@@ -414,9 +418,8 @@
 							<button type="button" onclick={() => (editingKey = null)} class="ml-auto rounded-lg px-3 py-2 text-zinc-400"
 								>Cancel</button
 							>
-							<button class="rounded-lg bg-accent2 px-4 py-2 font-bold text-ink">Save</button>
 						</div>
-						{#if notSaved === 'edit'}<p class="mt-2 text-right text-sm text-accent">{NOT_SAVED}</p>{/if}
+						{#if editError}<p class="mt-2 text-right text-sm text-accent">{editError}</p>{/if}
 					</form>
 				{:else}
 					<button

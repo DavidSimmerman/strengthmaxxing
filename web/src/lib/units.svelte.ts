@@ -17,8 +17,11 @@ export function toDisplay(kgVal: number, u: Units = state.units): number {
 	return u === 'lb' ? Math.round((kgVal / KG_PER_LB) * 2) / 2 : Math.round(kgVal * 10) / 10;
 }
 
-/** number in the user's unit → kg (unrounded, so 225 lb round-trips to exactly 225 lb). */
-export function fromDisplay(v: number, u: Units = state.units): number {
+/** number in the user's unit → kg (unrounded, so 225 lb round-trips to exactly 225 lb). An emptied field (null) stays null, not 0. */
+export function fromDisplay(v: number, u?: Units): number;
+export function fromDisplay(v: number | null, u?: Units): number | null;
+export function fromDisplay(v: number | null, u: Units = state.units): number | null {
+	if (v == null) return null;
 	return u === 'lb' ? v * KG_PER_LB : v;
 }
 
