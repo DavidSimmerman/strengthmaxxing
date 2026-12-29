@@ -87,7 +87,7 @@ export const sessions = sqliteTable('sessions', {
 /** A single performed set. */
 export const sessionSets = sqliteTable('session_sets', {
 	id: integer().primaryKey({ autoIncrement: true }),
-	clientId: text().unique(), // UUID from the watch outbox — makes POST /sets idempotent
+	clientId: text().unique(), // UUID from the watch outbox or the session page — a retried save makes no duplicate
 	sessionId: integer()
 		.notNull()
 		.references(() => sessions.id, { onDelete: 'cascade' }),

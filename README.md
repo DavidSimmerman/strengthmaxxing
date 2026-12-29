@@ -65,6 +65,8 @@ PORT=4399 node scripts/fake-agent.mjs &          # stand-in coach, no Claude cal
 node scripts/smoke.mjs  <url> <API_TOKEN>         # original end-to-end flow
 node scripts/v2-check.mjs <url> <API_TOKEN> <DASHBOARD_PASSWORD>   # login, lbs, sync, edits, coach
 node scripts/confirm-check.mjs <url> <API_TOKEN>  # discard / remove / clear, as the iPhone app sees them (needs Playwright)
+node scripts/bad-signal-check.mjs <url> <API_TOKEN>  # sets on bad signal: kept, never doubled (needs Playwright)
+node scripts/set-retry-check.mjs                  # a retried set is saved once (no server needed)
 ```
 
 On a Mac: `cd ios && swift test` runs the rep counter, calibrator, rest alarm, units and

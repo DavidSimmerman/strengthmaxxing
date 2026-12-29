@@ -411,6 +411,10 @@ export function addSet(sessionId: number, raw: SetInput) {
 	return set;
 }
 
+/** Both sides of a one-side-at-a-time set: saved together or not at all. */
+export const addSets = (sessionId: number, sets: SetInput[]) =>
+	db.transaction(() => sets.map((s) => addSet(sessionId, s)));
+
 export function updateSet(
 	sessionId: number,
 	setId: number,

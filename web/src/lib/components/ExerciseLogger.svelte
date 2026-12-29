@@ -8,7 +8,7 @@
 	import { enhance } from '$app/forms';
 	import ConfirmPanel from './ConfirmPanel.svelte';
 	import Stepper from './Stepper.svelte';
-	import { shortDate, sideWord } from '$lib/ui';
+	import { NOT_SAVED, shortDate, sideWord } from '$lib/ui';
 	import { isApp, native } from '$lib/native';
 	import { belowLb } from '$lib/equipment';
 	import { afterSet } from '$lib/coach/engine';
@@ -138,6 +138,23 @@
 	let justLogged = $state(false);
 	let error = $state('');
 
+	// ---- bad signal: a save can fail, hang, or go through with its answer lost ----
+	const GIVE_UP_MS = 15_000;
+	let saving = $state(false);
+	// The set being saved. A retry sends the same clientId, so the server keeps one set; if the
+	// page has since loaded that set (the next index moved on), the next tap is a new set.
+	let attempt: { clientId: string; setIndex: number } | null = null;
+	$effect(() => {
+		void nextSetIndex;
+		error = '';
+	});
+	function notLogged() {
+		error = NOT_SAVED;
+		saving = false;
+	}
+	// The smaller forms: which one just failed to save.
+	let notSaved = $state<'rir' | 'edit' | 'remove' | null>(null);
+
 	// ---- live raise (generated sessions): beat the range by 2+ reps → next set one step up ----
 	let raise = $state<{ from: number; to: number; note: string } | null>(null);
 
@@ -191,6 +208,7 @@
 	let editWeight = $state(0);
 	function startEdit(r: Row) {
 		editingKey = r.key;
+		notSaved = null;
 		editReps = sideOf(r, 'L')?.reps ?? 0;
 		editRepsR = sideOf(r, 'R')?.reps ?? 0;
 		editWeight = toDisplay(r.sets[0].weightKg);
@@ -226,7 +244,9 @@
 		action="?/setRir"
 		class="mb-2 rounded-2xl border border-dashed border-[#f5c518]/50 bg-panel p-3"
 		use:enhance={() =>
-			async ({ update }) => {
+			async ({ result, update }) => {
+				if (result.type === 'error') return void (notSaved = 'rir');
+				notSaved = null;
 				askRir = false;
 				await update({ reset: false });
 			}}
@@ -244,6 +264,7 @@
 			{/each}
 		</div>
 		<p class="mt-1.5 text-[11px] text-zinc-500">A rough guess is fine.</p>
+		{#if notSaved === 'rir'}<p class="mt-1.5 text-sm text-accent">{NOT_SAVED}</p>{/if}
 	</form>
 {/if}
 {#if complete && !expanded}
@@ -335,13 +356,24 @@
 
 	{#if confirmRemove}
 		{@const n = rows.length}
-		<form method="POST" action="?/removeExercise" use:enhance class="mb-3">
+		<form
+			method="POST"
+			action="?/removeExercise"
+			class="mb-3"
+			use:enhance={() =>
+				async ({ result, update }) => {
+					if (result.type === 'error') return void (notSaved = 'remove');
+					notSaved = null;
+					await update();
+				}}
+		>
 			<input type="hidden" name="exerciseId" value={exercise.exerciseId} />
 			<ConfirmPanel
 				message={`Remove ${exercise.name} from today's workout?${n ? ` Its ${n} logged set${n > 1 ? 's are' : ' is'} deleted.` : ''} Your saved workout doesn't change.`}
 				yes="Remove"
-				onkeep={() => (confirmRemove = false)}
+				onkeep={() => ((confirmRemove = false), (notSaved = null))}
 			/>
+			{#if notSaved === 'remove'}<p class="mt-2 text-right text-sm text-accent">{NOT_SAVED}</p>{/if}
 		</form>
 	{/if}
 
@@ -356,6 +388,8 @@
 						class="rounded-lg border border-line bg-ink p-2"
 						use:enhance={() =>
 							async ({ result, update }) => {
+								if (result.type === 'error') return void (notSaved = 'edit');
+								notSaved = null;
 								if (result.type === 'success') editingKey = null;
 								await update({ reset: false });
 							}}
@@ -382,6 +416,7 @@
 							>
 							<button class="rounded-lg bg-accent2 px-4 py-2 font-bold text-ink">Save</button>
 						</div>
+						{#if notSaved === 'edit'}<p class="mt-2 text-right text-sm text-accent">{NOT_SAVED}</p>{/if}
 					</form>
 				{:else}
 					<button
@@ -411,13 +446,26 @@
 	<form
 		method="POST"
 		action="?/addSet"
-		use:enhance={() => {
+		use:enhance={({ formData, controller, cancel }) => {
+			if (saving) return cancel();
+			saving = true;
+			error = '';
+			if (attempt?.setIndex !== nextSetIndex) attempt = { clientId: crypto.randomUUID(), setIndex: nextSetIndex };
+			formData.set('clientId', attempt.clientId);
+			// An aborted request never reaches the function below.
+			const giveUp = setTimeout(() => {
+				controller.abort();
+				notLogged();
+			}, GIVE_UP_MS);
 			return async ({ result, update }) => {
+				clearTimeout(giveUp);
+				if (result.type === 'error') return notLogged();
 				if (result.type === 'failure') {
 					error = String(result.data?.error ?? 'Could not log set');
+					saving = false;
 					return;
 				}
-				error = '';
+				attempt = null;
 				justLogged = true;
 				drop = null;
 				raise = null;
@@ -451,7 +499,7 @@
 				}
 				const pr = result.type === 'success' ? ((result.data?.pr as number | null) ?? null) : null;
 				onLogged(rest, pr, note);
-				await update({ reset: false });
+				await update({ reset: false }).finally(() => (saving = false));
 				if (lastSet && !warmup) askRir = true;
 				if (lastSet) addingExtra = false;
 				setTimeout(() => (justLogged = false), 600);
@@ -527,12 +575,14 @@
 				Warm-up
 			</label>
 			<button
+				disabled={saving}
 				class="ml-auto flex items-center gap-2 rounded-xl px-6 py-3 font-bold text-ink transition active:scale-[0.97]"
+				class:opacity-60={saving && !justLogged}
 				class:bg-accent={!justLogged}
 				class:bg-accent2={justLogged}
 				style="min-width:140px;justify-content:center"
 			>
-				{#if justLogged}<Check class="h-4 w-4" />Racked{:else}Log set{/if}
+				{#if justLogged}<Check class="h-4 w-4" />Racked{:else if saving}Saving…{:else}Log set{/if}
 			</button>
 		</div>
 		{#if error}<p class="mt-2 text-right text-sm text-accent">{error}</p>{/if}

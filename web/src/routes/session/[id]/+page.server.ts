@@ -180,11 +180,7 @@ export const actions: Actions = {
 		if ('error' in f) return fail(400, { error: f.error });
 		const session = repo.getSession(id);
 		if (!session) return fail(404, { error: 'Session not found' });
-		if (session.endedAt) return fail(409, { error: 'This workout is already finished' });
 		const before = repo.bestE1rmByExercise(id).get(exerciseId) ?? 0;
-		const thisSession = session.sets
-			.filter((s) => s.exerciseId === exerciseId && !s.isWarmup)
-			.reduce((m, s) => Math.max(m, e1rm(s.weightKg, s.reps)), 0);
 		const isWarmup = fd.get('isWarmup') === 'true';
 		const base = {
 			exerciseId,
@@ -193,6 +189,9 @@ export const actions: Actions = {
 			weightKg: f.weightKg,
 			isWarmup
 		};
+		const cid = fd.get('clientId');
+		const clientId = (side = '') => (cid ? `${cid}${side}` : null);
+		const sets: repo.SetInput[] = [];
 		const repsR = Number(fd.get('repsR'));
 		if (fd.has('repsR')) {
 			if (!Number.isInteger(repsR) || repsR < 1) return fail(400, { error: 'Right-side reps must be at least 1' });
@@ -201,9 +200,23 @@ export const actions: Actions = {
 			const now = Date.now();
 			const ex = repo.listExercises().find((e) => e.id === exerciseId);
 			const rightSec = estimateSetSec(ex?.category ?? 'machine', repsR, repo.secPerRep(exerciseId));
-			repo.addSet(id, { ...base, side: 'L', reps: f.reps, completedAt: now - (rightSec + SWITCH_SEC) * 1000 });
-			repo.addSet(id, { ...base, side: 'R', reps: repsR, completedAt: now });
-		} else repo.addSet(id, { ...base, reps: f.reps });
+			sets.push(
+				{ ...base, clientId: clientId(':L'), side: 'L', reps: f.reps, completedAt: now - (rightSec + SWITCH_SEC) * 1000 },
+				{ ...base, clientId: clientId(':R'), side: 'R', reps: repsR, completedAt: now }
+			);
+		} else sets.push({ ...base, clientId: clientId(), reps: f.reps });
+		// Same clientId = a retry after the answer to a save got lost: keep that set, with the
+		// numbers as they are now.
+		const saved = sets.map((s) => (s.clientId ? repo.findSetByClientId(s.clientId) : undefined));
+		if (saved[0]) {
+			saved.forEach((row, i) => row && repo.updateSet(id, row.id, { reps: sets[i].reps, weightKg: f.weightKg, isWarmup }));
+		} else {
+			if (session.endedAt) return fail(409, { error: 'This workout is already finished' });
+			repo.addSets(id, sets);
+		}
+		const thisSession = session.sets
+			.filter((s) => s.exerciseId === exerciseId && !s.isWarmup && !saved.some((row) => row?.id === s.id))
+			.reduce((m, s) => Math.max(m, e1rm(s.weightKg, s.reps)), 0);
 		// PR = beats every earlier set of this exercise, ever (needs some history to mean anything)
 		const now = e1rm(f.weightKg, fd.has('repsR') ? Math.max(f.reps, repsR) : f.reps);
 		const pr = !isWarmup && before > 0 && now > Math.max(before, thisSession) ? now : null;

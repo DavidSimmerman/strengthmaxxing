@@ -3,6 +3,9 @@
  * Formatting, small color/scale mappers for readiness, and tiny inline-SVG geometry helpers.
  */
 
+/** Shown when a save got no answer (no signal, server restarting). What was entered stays put. */
+export const NOT_SAVED = 'Not saved, tap to retry';
+
 /** Compact number w/ thousands separator (volume, kcal). */
 export function num(n: number | null | undefined): string {
 	if (n == null) return '—';
