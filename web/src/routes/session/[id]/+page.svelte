@@ -10,7 +10,7 @@
 	import RestTimer from '$lib/components/RestTimer.svelte';
 	import CoachChat from '$lib/components/CoachChat.svelte';
 	import ConfirmPanel from '$lib/components/ConfirmPanel.svelte';
-	import { dur, supersetLabel } from '$lib/ui';
+	import { dur, NOT_SAVED, supersetLabel } from '$lib/ui';
 	import { vol, wt, units } from '$lib/units.svelte';
 	import type { PageData } from './$types';
 
@@ -66,6 +66,7 @@
 	}
 
 	let picker = $state('');
+	let notSaved = $state<'add' | 'finish' | null>(null);
 	const displayExercises = $derived(data.exercises);
 
 	// group by superset: null groups render standalone, shared numbers cluster
@@ -109,6 +110,8 @@
 			if (hr?.weightKg) formData.set('bodyweightKg', String(hr.weightKg));
 		}
 		return async ({ result, update }) => {
+			if (result.type === 'error') return void (notSaved = 'finish');
+			notSaved = null;
 			if (isApp() && result.type === 'redirect') {
 				const s = await fetch(`/api/sessions/${data.session.id}`)
 					.then((r) => (r.ok ? r.json() : null))
@@ -216,7 +219,9 @@
 	action="?/addExercise"
 	class="mt-4 flex gap-2"
 	use:enhance={() =>
-		async ({ update }) => {
+		async ({ result, update }) => {
+			if (result.type === 'error') return void (notSaved = 'add');
+			notSaved = null;
 			picker = '';
 			await update({ reset: false });
 		}}
@@ -237,6 +242,7 @@
 		>Add</button
 	>
 </form>
+{#if notSaved === 'add'}<p class="mt-2 text-right text-sm text-accent">{NOT_SAVED}</p>{/if}
 
 <!-- finish -->
 <div class="mt-6 mb-2">
@@ -279,6 +285,7 @@
 					>Finish & save</button
 				>
 			</div>
+			{#if notSaved === 'finish'}<p class="mt-2 text-right text-sm text-accent">{NOT_SAVED}</p>{/if}
 		</form>
 	{/if}
 </div>
