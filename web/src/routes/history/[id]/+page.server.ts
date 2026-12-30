@@ -123,7 +123,8 @@ export const actions: Actions = {
 		const reps = Number(fd.get('reps'));
 		const weightKg = Number(fd.get('weightKg'));
 		if (!Number.isInteger(reps) || reps < 1) return fail(400, { error: 'Reps must be at least 1' });
-		if (!Number.isFinite(weightKg) || weightKg < 0) return fail(400, { error: 'Enter a weight' });
+		if (fd.get('weightKg') === '' || !Number.isFinite(weightKg) || weightKg < 0)
+			return fail(400, { error: 'Enter a weight (0 for bodyweight)' });
 		const row = repo.updateSet(Number(params.id), Number(fd.get('setId')), { reps, weightKg });
 		if (!row) return fail(404, { error: 'Set not found' });
 		return { ok: true };

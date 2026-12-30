@@ -67,6 +67,7 @@ node scripts/v2-check.mjs <url> <API_TOKEN> <DASHBOARD_PASSWORD>   # login, lbs,
 node scripts/confirm-check.mjs <url> <API_TOKEN>  # discard / remove / clear, as the iPhone app sees them (needs Playwright)
 node scripts/bad-signal-check.mjs <url> <API_TOKEN>  # sets on bad signal: kept, never doubled (needs Playwright)
 node scripts/set-retry-check.mjs                  # a retried set is saved once (no server needed)
+node scripts/set-edit-check.mjs                   # correcting a set never deletes or zeroes it (no server needed)
 ```
 
 On a Mac: `cd ios && swift test` runs the rep counter, calibrator, rest alarm, units and

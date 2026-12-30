@@ -236,13 +236,13 @@ export const actions: Actions = {
 		const fd = await request.formData();
 		const f = setFields(fd);
 		if ('error' in f) return fail(400, { error: f.error });
+		const repsR = Number(fd.get('repsR'));
+		if (fd.get('setIdR') && (!Number.isInteger(repsR) || repsR < 1))
+			return fail(400, { error: 'Right-side reps must be at least 1' });
 		const row = repo.updateSet(Number(params.id), Number(fd.get('setId')), f);
 		if (!row) return fail(404, { error: 'Set not found' });
-		if (fd.get('setIdR')) {
-			const repsR = Number(fd.get('repsR'));
-			if (!Number.isInteger(repsR) || repsR < 1) return fail(400, { error: 'Right-side reps must be at least 1' });
+		if (fd.get('setIdR'))
 			repo.updateSet(Number(params.id), Number(fd.get('setIdR')), { reps: repsR, weightKg: f.weightKg });
-		}
 		return { ok: true };
 	},
 

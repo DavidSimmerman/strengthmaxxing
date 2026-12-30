@@ -5,7 +5,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { isApp, native } from '$lib/native';
 	import RepTimeline from '$lib/components/RepTimeline.svelte';
-	import { num, mmss, dateTime, muscleColor, readinessBand, supersetLabel } from '$lib/ui';
+	import { NOT_SAVED, num, mmss, dateTime, muscleColor, readinessBand, supersetLabel } from '$lib/ui';
 	import { wt, vol as fmtVol, toDisplay, fromDisplay, units } from '$lib/units.svelte';
 	import Stepper from '$lib/components/Stepper.svelte';
 	import type { PageData } from './$types';
@@ -73,10 +73,12 @@
 
 	// tap a set to fix it (e.g. the watch miscounted) — rollups recompute server-side
 	let editingId = $state<number | null>(null);
+	let editError = $state('');
 	let editReps = $state(0);
 	let editWeight = $state(0);
 	function startEdit(s: { id: number; reps: number; weightKg: number }) {
 		editingId = s.id;
+		editError = '';
 		editReps = s.reps;
 		editWeight = toDisplay(s.weightKg);
 	}
@@ -214,6 +216,9 @@
 								class="rounded-xl border border-line bg-ink p-3"
 								use:enhance={() =>
 									async ({ result, update }) => {
+										if (result.type === 'error') return void (editError = NOT_SAVED);
+										if (result.type === 'failure') return void (editError = String(result.data?.error ?? 'Could not save'));
+										editError = '';
 										if (result.type === 'success') editingId = null;
 										await update({ reset: false });
 									}}
@@ -226,14 +231,16 @@
 									<Stepper bind:value={editWeight} label="Weight" category={ex.category} min={0} unit={units()} />
 								</div>
 								<div class="mt-2 flex gap-2 text-sm">
+									<!-- first in the form, so Enter saves; shown last -->
+									<button class="order-last rounded-lg bg-accent2 px-4 py-2 font-bold text-ink">Save</button>
 									<button formaction="?/deleteSet" class="rounded-lg px-3 py-2 font-semibold text-red-400 hover:bg-red-500/10"
 										>Delete</button
 									>
 									<button type="button" onclick={() => (editingId = null)} class="ml-auto rounded-lg px-3 py-2 text-zinc-400"
 										>Cancel</button
 									>
-									<button class="rounded-lg bg-accent2 px-4 py-2 font-bold text-ink">Save</button>
 								</div>
+								{#if editError}<p class="mt-2 text-right text-sm text-accent">{editError}</p>{/if}
 							</form>
 						{:else}
 						<div class="rounded-xl bg-ink p-3" class:opacity-60={s.isWarmup}>
